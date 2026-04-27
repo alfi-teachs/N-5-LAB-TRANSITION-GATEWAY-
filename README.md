@@ -1,31 +1,30 @@
-
-# Lab: VPC with NACL (2 Public + 1 Private Subnet)
+AWS Lab: VPC with NACL (2 Public + 1 Private Subnet)
 
 # Step 1: Create VPC
 
 Name: VPC-NACL-LAB
 
-CIDR: 10.0.0.0/16
+CIDR: 10.0.0.0/24
 
 # Step 2: Create Subnets
 
-Create 3 subnets:
+Create 3 subnets inside the VPC:
 
-Public Subnet 1
+Manager Public Subnet 1
 
-CIDR: 10.0.1.0/24
+CIDR: 10.0.0.0/26
 
 AZ: ap-south-1a
 
-Public Subnet 2
+Employee Public Subnet 2
 
-CIDR: 10.0.2.0/24
+CIDR: 10.0.0.64/26
 
 AZ: ap-south-1b
 
 Private Subnet
 
-CIDR: 10.0.3.0/24
+CIDR: 10.0.0.128/25
 
 AZ: ap-south-1a
 
@@ -33,96 +32,154 @@ AZ: ap-south-1a
 
 Name: IGW-NACL-LAB
 
-Attach to VPC
+Attach it to the VPC
 
-# Step 4: Create Route Tables
+Step 4: Create Route Tables
 
 Public Route Table
 
-Name: RT-PUBLIC
+Name: NACL-RT
 
-Add route:
+Add Route:
 
 0.0.0.0/0 → IGW
 
-Associate:
+Associate with:
 
-Public Subnet 1
+Manager Public Subnet 1
 
-Public Subnet 2
+Employee Public Subnet 2
 
 Private Route Table
 
-Name: RT-PRIVATE
+By default, local route exists (no internet access)
 
-No internet route (or NAT if needed)
-
-Associate:
+Associate with:
 
 Private Subnet
 
 # Step 5: Launch EC2 Instances
 
-2 Public Instances
+# Manager (Public Instance)
 
-Subnet: Public Subnet 1 & 2
+Instance type: t2.micro
+
+VPC: VPC-NACL-LAB
+
+Subnet: Manager Public Subnet 1
 
 Auto-assign Public IP: Enabled
 
-1 Private Instance
+Security Group: Allow ALL traffic (for lab only)
+
+# Employee (Public Instance)
+
+Instance type: t2.micro
+
+Subnet: Employee Public Subnet 2
+
+Auto-assign Public IP: Enabled
+
+Security Group: Allow ALL traffic
+
+# Private Instance
+
+Instance type: t2.micro
 
 Subnet: Private Subnet
 
-No Public IP
+Auto-assign Public IP: Disabled
 
-# Step 6: Create NACL (Main Part)
+Security Group: Allow ALL traffic
 
-Create NACL
+# Step 6: Connectivity Test (Before NACL)
+
+SSH into Manager and Employee instances
+
+From both instances:
+
+ping <private-instance-ip>
+
+You should be able to communicate because:
+
+All are in same VPC
+
+Security Group allows all traffic
+
+# Step 7: Create NACL (Main Part)
 
 Name: NACL-PRIVATE
 
-Attach to VPC
+Attach to: VPC-NACL-LAB
 
-# Step 7: Configure NACL Rules
+# Step 8: Configure NACL Rules (Stateless)
+
+Associate this NACL with Private Subnet
 
 Inbound Rules
 
-Rule #	Type	Protocol	Port	Source	Allow/Deny
-100	all traffic 	public subet 1 CIDR    ALLOW
+Rule #	Type	Protocol	Port	Source	Action
+
+100	All Traffic	ALL	ALL	10.0.0.0/26	ALLOW
+
+110	All Traffic	ALL	ALL	10.0.0.64/26	ALLOW
 
 *	ALL	ALL	ALL	0.0.0.0/0	DENY
 *	
 Outbound Rules
 
-Rule #	Type	Protocol	Port	Destination	Allow/Deny
+Rule #	Type	Protocol	Port	Destination	
 
-100 ALL TRAFFIC PUBLIC SUBNET1 CIDR  ALLOW
+100	All Traffic	ALL	ALL	10.0.0.0/26	ALLOW
 
-100	ALL	ALL	ALL	0.0.0.0/0	ALLOW
+110	All Traffic	ALL	ALL	10.0.0.64/26	ALLOW
 
-# Step 8: Subnet Association
+*	ALL	ALL	ALL	0.0.0.0/0	DENY
+  
+# Step 9: Subnet Association
 
 Go to NACL → Subnet Associations
 
 Select: Private Subnet
 
-# Important Understanding (Very Important for Interview)
+# Step 10: Test After NACL
 
+From Manager / Employee:
+
+ping <private-instance-ip>
+
+✔ Should work (allowed CIDR)
+
+Try from outside or other CIDR → ❌ Denied
+
+# Important Interview Points
 
 NACL is stateless
+→ You must allow both inbound and outbound
 
-→ You must allow both inbound and outbound traffic
+Works at subnet level
+→ Not applied to individual instances
 
-Works at subnet level, not instance level
+Rule priority matters
+→ Lower number = higher priority
 
-Default NACL allows all, custom NACL is restrictive
+Default NACL = allow all
 
-# Optional Test
+Custom NACL = deny by default
 
-Try SSH into private instance via public instance (bastion)
+Security Group vs NACL
 
-Check:
+Security Group = stateful
 
-ping private-ip
-curl http://private-ip
+NACL = stateless
 
+Optional Advanced Test (Bastion Access)
+
+From Manager instance:
+
+ssh ec2-user@<private-ip>
+
+
+Or:
+
+curl http://<private-ip>
