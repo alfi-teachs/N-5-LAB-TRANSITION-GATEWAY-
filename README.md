@@ -34,7 +34,7 @@ Name: IGW-NACL-LAB
 
 Attach it to the VPC
 
-Step 4: Create Route Tables
+# Step 4: Create Route Tables
 
 Public Route Table
 
